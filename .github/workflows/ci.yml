@@ -38,4 +38,5 @@ jobs:
           RUN_POSTGRES_TESTS: '1'
         run: |
           dotnet ef database update --no-build -p src/Pmg.Infrastructure -s src/Pmg.Api
+          dotnet ef migrations has-pending-model-changes --no-build -p src/Pmg.Infrastructure -s src/Pmg.Api
           dotnet test --no-build

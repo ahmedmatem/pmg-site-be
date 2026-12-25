@@ -52,9 +52,9 @@ public class ApiTests
     public void ProductionRejectsInvalidConfigurationWithoutEchoingInput(string value)
     {
         using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
-            builder.UseEnvironment("Production").UseSetting("ConnectionStrings:SchoolSite", value));
+            builder.UseEnvironment("Production").UseSetting("ConnectionStrings:DefaultConnection", value));
         var error = Assert.Throws<InvalidOperationException>(() => factory.CreateClient());
-        Assert.Contains("SchoolSite", error.Message);
+        Assert.Contains("DefaultConnection", error.Message);
         Assert.DoesNotContain("redaction-marker", error.ToString());
     }
 
@@ -63,7 +63,7 @@ public class ApiTests
     public async Task DatabaseOutageOnlyAffectsReadiness()
     {
         using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
-            builder.UseSetting("ConnectionStrings:SchoolSite",
+            builder.UseSetting("ConnectionStrings:DefaultConnection",
                 "Host=127.0.0.1;Port=1;Database=offline;Username=probe;Password=redaction-marker;Timeout=1"));
         using var client = factory.CreateClient();
         Assert.Equal("healthy", (await client.GetFromJsonAsync<HealthResponse>(Health))?.Status);
@@ -82,7 +82,7 @@ public class ApiTests
     public async Task OpenApiIsDevelopmentOnly(string environment, HttpStatusCode expected)
     {
         using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
-            builder.UseEnvironment(environment).UseSetting("ConnectionStrings:SchoolSite",
+            builder.UseEnvironment(environment).UseSetting("ConnectionStrings:DefaultConnection",
                 "Host=localhost;Database=test;Username=test"));
         using var client = factory.CreateClient();
         using var response = await client.GetAsync("/openapi/v1.json");

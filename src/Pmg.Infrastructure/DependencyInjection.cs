@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -46,6 +48,42 @@ public static class DependencyInjection
         }
 
         services.AddDbContext<PmgSiteDbContext>(options => options.UseNpgsql(settings.ConnectionString));
+        services.AddIdentity<ApplicationUser, IdentityRole>(options =>
+        {
+            options.User.RequireUniqueEmail = true;
+            options.Password.RequiredLength = 12;
+            options.Lockout.MaxFailedAccessAttempts = 5;
+            options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+        }).AddEntityFrameworkStores<PmgSiteDbContext>().AddDefaultTokenProviders();
+        services.ConfigureApplicationCookie(options =>
+        {
+            options.Cookie.Name = "Pmg.Session";
+            options.Cookie.HttpOnly = true;
+            options.Cookie.SecurePolicy = development ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+            options.Cookie.SameSite = SameSiteMode.Lax;
+            options.ExpireTimeSpan = TimeSpan.FromHours(2);
+            options.SlidingExpiration = false;
+            options.Events.OnRedirectToLogin = ctx =>
+            {
+                ctx.Response.StatusCode = 401;
+                return Task.CompletedTask;
+            };
+            options.Events.OnRedirectToAccessDenied = ctx =>
+            {
+                ctx.Response.StatusCode = 403;
+                return Task.CompletedTask;
+            };
+            options.Events.OnValidatePrincipal = async ctx =>
+            {
+                var signIn = ctx.HttpContext.RequestServices.GetRequiredService<SignInManager<ApplicationUser>>();
+                if (await signIn.ValidateSecurityStampAsync(ctx.Principal) is not { IsActive: true })
+                {
+                    ctx.RejectPrincipal();
+                    await signIn.SignOutAsync();
+                }
+            };
+        });
+        services.AddScoped<IAccounts, IdentityAccounts>();
         return services.AddScoped<IDatabaseReadiness>(sp => sp.GetRequiredService<PmgSiteDbContext>());
     }
 }

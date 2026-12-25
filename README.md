@@ -1,6 +1,6 @@
 # Pmg backend
 
-ASP.NET Core MVC API for the official website of PMG “Academician Nikola Obreshkov”, Razgrad, Bulgaria. The Angular client is a separate project. Sprint 1 covers health, database connectivity and infrastructure. Authentication is planned for Sprint 2.
+ASP.NET Core MVC API for the official website of PMG “Academician Nikola Obreshkov”, Razgrad, Bulgaria. The Angular client is a separate project. Sprint 2 adds cookie sessions, Identity roles and administrator-managed accounts.
 
 ## Local setup
 
@@ -19,6 +19,7 @@ dotnet tool restore
 dotnet restore
 dotnet build
 dotnet ef database update -p src/Pmg.Infrastructure -s src/Pmg.Api
+export ConnectionStrings__DefaultConnection="Host=127.0.0.1;Database=schoolsite;Username=schoolsite;Password=$POSTGRES_PASSWORD"
 RUN_POSTGRES_TESTS=1 dotnet test
 ASPNETCORE_ENVIRONMENT=Development AngularOrigin=http://localhost:4200 \
   dotnet run --project src/Pmg.Api --urls http://localhost:5064
@@ -30,11 +31,11 @@ Only source a trusted .env. Repeat the export step in new shells. Compose loads 
 
 Compose runs PostgreSQL 17 on 127.0.0.1:5432 with database and local user `schoolsite`. Use `docker compose ps` to check health and `docker compose down` to stop it. The volume survives shutdown. Changing POSTGRES_PASSWORD after initialization does not rotate the stored password.
 
-Outside Development, ConnectionStrings:SchoolSite is mandatory. Include Host, Database, Username and appropriate authentication. In Development the fallback uses POSTGRES_PASSWORD with the local defaults. POSTGRES_PORT changes the Compose host port only. For a custom port, set the full connection string as well.
+Outside Development, ConnectionStrings:DefaultConnection is mandatory. Include Host, Database, Username and appropriate authentication. In Development the fallback uses POSTGRES_PASSWORD with the local defaults. POSTGRES_PORT changes the Compose host port only. For a custom port, set the full connection string as well.
 
-For another PostgreSQL server set `ConnectionStrings__SchoolSite` to a complete Npgsql connection string from a secret store. It overrides the local settings for both the app and EF. Use a disposable database for testing.
+For another PostgreSQL server set `ConnectionStrings__DefaultConnection` to a complete Npgsql connection string from a secret store. It overrides the local settings for both the app and EF. Use a disposable database for testing.
 
-InitialBaseline records migration history only. After changing the model, create and review a migration before applying it.
+InitialBaseline records migration history. AddIdentity creates the Identity schema. After changing the model, create and review a migration before applying it.
 
 ```bash
 dotnet ef migrations add DescribeChange -p src/Pmg.Infrastructure -s src/Pmg.Api
@@ -43,7 +44,7 @@ dotnet ef database update -p src/Pmg.Infrastructure -s src/Pmg.Api
 
 ## Verification
 
-Run `dotnet test` without PostgreSQL for the offline suite. It skips one opt-in connectivity test. Set RUN_POSTGRES_TESTS=1 to include that test. The outage test targets an unreachable local port.
+Run `dotnet test` without PostgreSQL for the offline suite. It skips the database-backed tests. Set RUN_POSTGRES_TESTS=1 and ConnectionStrings__DefaultConnection for those tests. Use only a disposable loopback PostgreSQL instance with CREATEDB permission. Each Identity test creates and drops a unique database. The outage test targets an unreachable local port.
 
 | Development URL | Expected result |
 | --- | --- |
@@ -77,3 +78,69 @@ Add sprint files as docs/sprints/sprint-NN.md with a short summary as the first 
 ## CI
 
 GitHub Actions runs on pushes and pull requests targeting ai and master. It uses a fresh PostgreSQL 17 service, applies migrations and runs both suites without deployment. Run the same steps locally with the setup commands above.
+
+## Спринт 2 • локален старт с PowerShell 7
+
+Изпълнете от корена на проекта с Docker Compose v2 и .NET 10 SDK. Примерът е за нов локален том. При съществуващ том използвайте текущата му парола. Не използвайте production връзка за тестовете. User Secrets са за разработка и се съхраняват локално без криптиране.
+
+```powershell
+$env:ASPNETCORE_ENVIRONMENT = 'Development'
+$env:POSTGRES_PASSWORD = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(24))
+docker compose up -d --wait
+$env:ConnectionStrings__DefaultConnection = "Host=127.0.0.1;Database=schoolsite;Username=schoolsite;Password=$env:POSTGRES_PASSWORD"
+@{ 'ConnectionStrings:DefaultConnection' = $env:ConnectionStrings__DefaultConnection } | ConvertTo-Json | dotnet user-secrets set --project src/Pmg.Api
+dotnet tool restore
+dotnet restore
+dotnet build
+dotnet ef database update -p src/Pmg.Infrastructure -s src/Pmg.Api
+$env:RUN_POSTGRES_TESTS = '1'
+dotnet test
+Remove-Item Env:RUN_POSTGRES_TESTS
+```
+
+### Първи Admin
+
+Изпълнете след миграциите. Използвайте 12–256 знака, главна и малка латинска буква, цифра и специален знак. Командата създава ролите и първия активен Admin и приключва без HTTP сървър. Повторение със същия активен Admin запазва паролата. При други съществуващи потребители без съответстващ активен Admin процедурата отказва.
+
+```powershell
+$env:Bootstrap__Email = Read-Host 'Admin email'
+$env:Bootstrap__Password = Read-Host 'Admin password' -MaskInput
+try {
+    dotnet run --project src/Pmg.Api --no-launch-profile -- bootstrap-admin
+} finally {
+    Remove-Item Env:Bootstrap__Email, Env:Bootstrap__Password
+}
+dotnet run --project src/Pmg.Api --launch-profile http
+```
+
+В Bash задайте Bootstrap__Email и Bootstrap__Password чрез защитен източник в отделен процес и използвайте същата команда за bootstrap-admin. В Production стартирайте еднократно `dotnet Pmg.Api.dll bootstrap-admin` със секрети само за тази задача. Премахнете ги след успех. Няма публична регистрация или bootstrap маршрут.
+
+### Проверка на сесията в друг PowerShell прозорец
+
+```powershell
+$base = 'http://localhost:5064/api/v1/auth'
+Import-Module Microsoft.PowerShell.Utility
+$session = [Microsoft.PowerShell.Commands.WebRequestSession]::new()
+function Get-PmgCsrfHeader {
+    Invoke-WebRequest "$base/csrf" -WebSession $session | Out-Null
+    return @{ 'X-XSRF-TOKEN' = $session.Cookies.GetCookies([uri]$base)['XSRF-TOKEN'].Value }
+}
+$headers = Get-PmgCsrfHeader
+$body = @{ email = (Read-Host 'Email'); password = (Read-Host 'Password' -MaskInput) } | ConvertTo-Json
+try {
+    Invoke-RestMethod "$base/login" -WebSession $session -Method Post -Headers $headers -ContentType 'application/json' -Body $body
+} finally { Remove-Variable body }
+$headers = Get-PmgCsrfHeader
+Invoke-RestMethod "$base/me" -WebSession $session
+Invoke-RestMethod "$base/logout" -WebSession $session -Method Post -Headers $headers
+```
+
+### Angular
+
+За локална разработка създайте proxy.conf.json в клиентския проект и стартирайте `ng serve --proxy-config proxy.conf.json`.
+
+```json
+{ "/api/**": { "target": "http://localhost:5064", "changeOrigin": true } }
+```
+
+Използвайте относителни адреси и стандартния HttpClient XSRF механизъм. При директни заявки към друг origin на същия хост задавайте withCredentials и добавяйте X-XSRF-TOKEN ръчно само след проверка на точния API origin. Автоматичният interceptor не обслужва абсолютни cross-origin адреси. Не смесвайте localhost с 127.0.0.1. Вижте [API](docs/api/conventions.md), [права](docs/security/roles-and-permissions.md) и [внедряване](docs/deployment/deployment.md).

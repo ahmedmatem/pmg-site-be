@@ -1,3 +1,6 @@
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Antiforgery;
+using Pmg.Application;
 using Pmg.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -5,6 +8,26 @@ var development = builder.Environment.IsDevelopment();
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails();
 builder.Services.AddInfrastructure(builder.Configuration, development);
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("Administration", policy => policy.RequireRole(Roles.Admin));
+    options.AddPolicy("Publishing", policy => policy.RequireRole(Roles.Admin, Roles.Publisher));
+});
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "X-XSRF-TOKEN";
+    options.Cookie.Name = "Pmg.Antiforgery";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.Cookie.SecurePolicy = development ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+});
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = 429;
+    options.AddPolicy("Login", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "local",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
+});
 
 if (development)
 {
@@ -33,6 +56,46 @@ if (development)
     app.UseCors();
     app.MapOpenApi();
 }
+
+if (args is ["bootstrap-admin"])
+{
+    var email = app.Configuration["Bootstrap:Email"];
+    var password = app.Configuration["Bootstrap:Password"];
+    if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password) || password.Length > 256)
+        throw new InvalidOperationException("Set Bootstrap:Email and Bootstrap:Password for this command.");
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<IAccounts>()
+        .BootstrapAsync(email, password, app.Lifetime.ApplicationStopping);
+    return;
+}
+
+app.UseRateLimiter();
+app.UseWhen(ctx => !ctx.Request.Path.StartsWithSegments("/api/v1/health"),
+    branch => branch.UseAuthentication());
+app.UseAuthorization();
+app.Use(async (context, next) =>
+{
+    context.Response.Headers.CacheControl = "no-store";
+    var method = context.Request.Method;
+    if (!HttpMethods.IsGet(method) && !HttpMethods.IsHead(method) && !HttpMethods.IsOptions(method))
+    {
+        var csrf = context.RequestServices.GetRequiredService<IAntiforgery>();
+        if (!context.Request.Headers.ContainsKey("X-XSRF-TOKEN") || !await csrf.IsRequestValidAsync(context))
+        {
+            await Results.Problem(statusCode: 400, title: "Invalid CSRF token.").ExecuteAsync(context);
+            return;
+        }
+    }
+
+    try
+    {
+        await next();
+    }
+    catch (AccountError error) when (!context.Response.HasStarted)
+    {
+        await Results.Problem(statusCode: error.Status, title: error.Message).ExecuteAsync(context);
+    }
+});
 app.MapControllers();
 app.Run();
 
