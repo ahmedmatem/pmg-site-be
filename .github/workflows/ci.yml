@@ -1,0 +1,41 @@
+name: Backend CI
+on:
+  push:
+    branches: [ai, master]
+  pull_request:
+    branches: [ai, master]
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: schoolsite
+          POSTGRES_DB: schoolsite
+          POSTGRES_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U schoolsite -d schoolsite"
+          --health-interval 3s --health-timeout 3s --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet tool restore
+      - run: dotnet restore
+      - run: dotnet build --no-restore
+      - name: Apply migrations and run tests
+        env:
+          ConnectionStrings__SchoolSite: Host=127.0.0.1;Port=${{ job.services.postgres.ports[5432] }};Database=schoolsite;Username=schoolsite;Password=ci-${{ github.run_id }}-${{ github.run_attempt }}
+          RUN_POSTGRES_TESTS: '1'
+        run: |
+          dotnet ef database update --no-build -p src/Pmg.Infrastructure -s src/Pmg.Api
+          dotnet test --no-build

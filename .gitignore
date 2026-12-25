@@ -361,3 +361,15 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+.vs/
+bin/
+obj/
+.idea/
+.env
+.env.*
+!.env.example
+secrets.json
+appsettings.Local.json
+TestResults/
+.venv/
+__pycache__/

@@ -1,6 +1,7 @@
 @Pmg.Api_HostAddress = http://localhost:5064
 
-GET {{Pmg.Api_HostAddress}}/weatherforecast/
+GET {{Pmg.Api_HostAddress}}/api/v1/health
 Accept: application/json
 
 ###
+GET {{Pmg.Api_HostAddress}}/api/v1/health/ready
