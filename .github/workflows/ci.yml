@@ -34,7 +34,7 @@ jobs:
       - run: dotnet build --no-restore
       - name: Apply migrations and run tests
         env:
-          ConnectionStrings__SchoolSite: Host=127.0.0.1;Port=${{ job.services.postgres.ports[5432] }};Database=schoolsite;Username=schoolsite;Password=ci-${{ github.run_id }}-${{ github.run_attempt }}
+          ConnectionStrings__DefaultConnection: Host=127.0.0.1;Port=${{ job.services.postgres.ports[5432] }};Database=schoolsite;Username=schoolsite;Password=ci-${{ github.run_id }}-${{ github.run_attempt }}
           RUN_POSTGRES_TESTS: '1'
         run: |
           dotnet ef database update --no-build -p src/Pmg.Infrastructure -s src/Pmg.Api
