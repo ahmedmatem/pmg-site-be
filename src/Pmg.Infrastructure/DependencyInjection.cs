@@ -11,7 +11,7 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(this IServiceCollection services,
         IConfiguration configuration, bool development)
     {
-        var connection = configuration.GetConnectionString("SchoolSite");
+        var connection = configuration.GetConnectionString("DefaultConnection");
         if (connection is null && development)
         {
             connection = new NpgsqlConnectionStringBuilder
@@ -26,7 +26,7 @@ public static class DependencyInjection
 
         if (string.IsNullOrWhiteSpace(connection))
         {
-            throw new InvalidOperationException("Set ConnectionStrings__SchoolSite before starting the API.");
+            throw new InvalidOperationException("Set ConnectionStrings__DefaultConnection before starting the API.");
         }
 
         NpgsqlConnectionStringBuilder settings;
@@ -36,13 +36,13 @@ public static class DependencyInjection
         }
         catch (Exception ex) when (ex is ArgumentException or FormatException or OverflowException)
         {
-            throw new InvalidOperationException("Invalid PostgreSQL connection string in ConnectionStrings:SchoolSite.");
+            throw new InvalidOperationException("Invalid PostgreSQL connection string in ConnectionStrings:DefaultConnection.");
         }
 
         if (string.IsNullOrWhiteSpace(settings.Host) || string.IsNullOrWhiteSpace(settings.Database)
             || string.IsNullOrWhiteSpace(settings.Username) || settings.Port is < 1 or > 65535)
         {
-            throw new InvalidOperationException("ConnectionStrings:SchoolSite requires Host, Database, Username and a valid port.");
+            throw new InvalidOperationException("ConnectionStrings:DefaultConnection requires Host, Database, Username and a valid port.");
         }
 
         services.AddDbContext<PmgSiteDbContext>(options => options.UseNpgsql(settings.ConnectionString));
