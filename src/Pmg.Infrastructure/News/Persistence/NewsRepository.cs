@@ -5,7 +5,7 @@ using Pmg.Domain;
 
 namespace Pmg.Infrastructure;
 
-internal sealed class NewsService(PmgSiteDbContext db, INewsImages images) : INewsService
+internal sealed class NewsRepository(PmgSiteDbContext db) : INewsRepository
 {
     private static NewsError Missing() => new(404, "News resource not found.");
     private static NewsError Conflict() => new(409, "Version or state changed. Reload the resource.");
@@ -43,25 +43,6 @@ internal sealed class NewsService(PmgSiteDbContext db, INewsImages images) : INe
             .OrderBy(c => c.Name).ThenBy(c => c.Id)
             .Select(c => new CategoryDto(c.Id, c.Name, c.Slug, c.IsActive)).ToArrayAsync(ct);
 
-    public async Task<CategoryDto> CategoryAsync(Guid? id, CategoryInput input, CancellationToken ct)
-    {
-        var name = NewsRules.Plain(input.Name);
-        NewsCategory category;
-        if (id == null)
-        {
-            category = new NewsCategory { Name = name, Slug = NewsRules.Slug(name) };
-            db.Categories.Add(category);
-        }
-        else
-        {
-            category = await db.Categories.SingleOrDefaultAsync(c => c.Id == id, ct) ?? throw Missing();
-            category.Name = name;
-        }
-        category.IsActive = input.IsActive;
-        await SaveAsync(ct);
-        return new(category.Id, category.Name, category.Slug, category.IsActive);
-    }
-
     private IQueryable<NewsArticle> Visible(NewsActor actor) =>
         db.Articles.AsNoTracking().Where(a => actor.Reviews || a.AuthorId == actor.Id);
 
@@ -97,20 +78,39 @@ internal sealed class NewsService(PmgSiteDbContext db, INewsImages images) : INe
                     .OrderByDescending(e => e.Id).Select(e => e.Comment).FirstOrDefault()))
             .SingleOrDefaultAsync(ct) ?? throw Missing();
 
-    private async Task ValidateContentAsync(NewsActor actor, NewsContent content, Guid? previous, CancellationToken ct)
+
+    public Task<bool> ActiveAsync(Guid id, CancellationToken ct) =>
+        db.Categories.AnyAsync(c => c.Id == id && c.IsActive, ct);
+
+    public Task<bool> OwnsAsync(Guid id, string owner, CancellationToken ct) =>
+        db.NewsImages.AnyAsync(i => i.Id == id && i.OwnerId == owner, ct);
+
+    public async Task<NewsCategory> CategoryAsync(Guid id, CancellationToken ct) =>
+        await db.Categories.SingleOrDefaultAsync(c => c.Id == id, ct) ?? throw Missing();
+
+    public async Task<NewsArticle> ArticleAsync(Guid id, CancellationToken ct) =>
+        await db.Articles.SingleOrDefaultAsync(a => a.Id == id, ct) ?? throw Missing();
+
+    public Task SaveCategoryAsync(NewsCategory category, bool create, CancellationToken ct)
     {
-        if (!await db.Categories.AnyAsync(c => c.Id == content.CategoryId && c.IsActive, ct))
-            throw new NewsError(400, "Select an active category.");
-        if (content.CoverId is Guid cover && cover != previous &&
-            !await db.NewsImages.AnyAsync(i => i.Id == cover && i.OwnerId == actor.Id, ct))
-            throw new NewsError(403, "Use your own uploaded cover.");
+        if (create) db.Categories.Add(category);
+        return SaveAsync(ct);
     }
 
-    public async Task<EditorialDetail> CreateAsync(NewsActor actor, NewsInput input, CancellationToken ct)
+    public Task SaveImageAsync(NewsImage image, CancellationToken ct)
     {
-        var content = input.Content();
-        await ValidateContentAsync(actor, content, null, ct);
-        var prefix = NewsRules.Slug(content.Title);
+        db.NewsImages.Add(image);
+        return SaveAsync(ct);
+    }
+
+    public Task SaveTransitionAsync(NewsEvent change, CancellationToken ct)
+    {
+        db.NewsEvents.Add(change);
+        return SaveAsync(ct);
+    }
+
+    public async Task<Guid> InsertAsync(string prefix, string author, NewsContent content, CancellationToken ct)
+    {
         var family = System.Text.RegularExpressions.Regex.Replace(prefix, "(-[0-9]+)+$", "");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         // Serialize only competing slug families, including concurrent creates.
@@ -118,32 +118,21 @@ internal sealed class NewsService(PmgSiteDbContext db, INewsImages images) : INe
         var slug = prefix;
         for (var n = 2; await db.Articles.AnyAsync(a => a.Slug == slug, ct); n++)
             slug = $"{prefix}-{n}";
-        var article = new NewsArticle(slug, actor.Id, content);
+        var article = new NewsArticle(slug, author, content);
         db.Articles.Add(article);
         await SaveAsync(ct);
         await tx.CommitAsync(ct);
-        return await ReadAsync(actor, article.Id, ct);
+        return article.Id;
     }
 
-    public async Task ChangeAsync(NewsActor actor, Guid id, Guid version, NewsAction action,
-        CancellationToken ct, NewsInput? input = null, string? comment = null)
+    public async Task<string> VisibleKeyAsync(NewsActor? actor, Guid id, CancellationToken ct)
     {
-        var article = await db.Articles.SingleOrDefaultAsync(a => a.Id == id, ct) ?? throw Missing();
-        var review = action is NewsAction.Publish or NewsAction.Return or NewsAction.Archive;
-        if (review ? !actor.Reviews : !actor.Admin && actor.Id != article.AuthorId)
-            throw new NewsError(403, "Operation not permitted.");
-        if (version == Guid.Empty) throw new NewsError(400, "Version required.");
-        if (article.Version != version) throw Conflict();
-
-        var edit = input?.Content();
-        if (action is NewsAction.Edit or NewsAction.Submit or NewsAction.Publish)
-            await ValidateContentAsync(actor, edit ?? article.Working, article.Working.CoverId, ct);
-        try
-        {
-            db.NewsEvents.Add(article.Apply(action, actor.Id, edit, comment == null ? null : NewsRules.Plain(comment)));
-        }
-        catch (InvalidNewsTransition) { throw Conflict(); }
-        await SaveAsync(ct);
+        var allowed = actor == null
+            ? await Public.AnyAsync(a => a.Live!.CoverId == id, ct)
+            : await db.NewsImages.AnyAsync(i => i.Id == id && (i.OwnerId == actor.Id ||
+                db.Articles.Any(a => a.Working.CoverId == id && (actor.Reviews || a.AuthorId == actor.Id))), ct);
+        if (!allowed) throw Missing();
+        return await db.NewsImages.Where(i => i.Id == id).Select(i => i.StorageKey).SingleAsync(ct);
     }
 
     private async Task SaveAsync(CancellationToken ct)
@@ -156,29 +145,4 @@ internal sealed class NewsService(PmgSiteDbContext db, INewsImages images) : INe
         }
     }
 
-    public async Task<ImageInfo> UploadAsync(NewsActor actor, Stream stream, CancellationToken ct)
-    {
-        var image = await images.SaveAsync(stream, ct);
-        try
-        {
-            db.NewsImages.Add(new NewsImage { Id = image.Id, OwnerId = actor.Id, Width = image.Width,
-                Height = image.Height, Bytes = image.Bytes });
-            await SaveAsync(ct);
-            return image;
-        }
-        catch
-        {
-            images.Remove(image.Id);
-            throw;
-        }
-    }
-
-    public async Task<Stream> OpenAsync(NewsActor? actor, Guid id, CancellationToken ct)
-    {
-        var allowed = actor == null
-            ? await Public.AnyAsync(a => a.Live!.CoverId == id, ct)
-            : await db.NewsImages.AnyAsync(i => i.Id == id && (i.OwnerId == actor.Id ||
-                db.Articles.Any(a => a.Working.CoverId == id && (actor.Reviews || a.AuthorId == actor.Id))), ct);
-        return allowed ? images.Open(id) : throw Missing();
-    }
 }

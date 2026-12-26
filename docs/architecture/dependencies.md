@@ -7,3 +7,4 @@
 - Api → Application и Infrastructure. Api използва Infrastructure само за регистрация на зависимости.
 
 В tests са Pmg.UnitTests и Pmg.IntegrationTests. Директорията docs съдържа документацията, а scripts съдържа генератора на този документ.
+Бизнес операциите са в Application/Services. Infrastructure реализира договорите от Application/Contracts чрез EF Core, Identity, SkiaSharp и AWSSDK.S3.

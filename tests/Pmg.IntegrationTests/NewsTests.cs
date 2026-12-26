@@ -135,7 +135,18 @@ public sealed class NewsTests : PostgresApi
     }
 
     [PostgresFact]
-    public async Task CoversFollowPublicSnapshot()
+    public Task CoversFollowPublicSnapshot() => CheckCovers(null);
+
+    [PostgresFact]
+    public async Task PrivateStoreFollowsPublicSnapshot()
+    {
+        using var fake = new TestS3();
+        app = app.WithWebHostBuilder(b => b.ConfigureServices(services =>
+            services.AddSingleton<IObjectStorage>(new S3ObjectStorage(fake, "private"))));
+        await CheckCovers(fake);
+    }
+
+    private async Task CheckCovers(TestS3? fake)
     {
         using var admin = await SignedIn();
         using var visitor = Client();
@@ -155,6 +166,17 @@ public sealed class NewsTests : PostgresApi
         var image = await CreatedAs<ImageInfo>(await Upload(admin, png.ToArray()));
         var path = $"{News}/images/{image.Id}";
         Assert.Equal(NotFound, (await visitor.GetAsync(path)).StatusCode);
+        if (fake != null)
+        {
+            Assert.Equal(0, fake.Reads);
+            fake.Offline = true;
+            var failed = await admin.GetAsync($"{Desk}/images/{image.Id}");
+            Assert.Equal(ServiceUnavailable, failed.StatusCode);
+            Assert.DoesNotContain("private error", await failed.Content.ReadAsStringAsync());
+            Assert.Equal(OK, (await visitor.GetAsync(News)).StatusCode);
+            fake.Offline = false;
+        }
+        Assert.Equal(OK, (await admin.GetAsync($"{Desk}/images/{image.Id}")).StatusCode);
         input = input with { CoverId = image.Id, Alt = "Корицата" };
         using var editor = await SignedIn((await Create(admin, "other@example.invalid", "Editor")).Email);
         Assert.Equal(Forbidden, (await editor.PostAsJsonAsync(Desk, input)).StatusCode);

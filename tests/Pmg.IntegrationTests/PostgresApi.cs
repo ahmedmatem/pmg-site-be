@@ -35,6 +35,7 @@ public abstract class PostgresApi : IAsyncLifetime
         await new NpgsqlCommand($"CREATE DATABASE {database}", server).ExecuteNonQueryAsync();
         config.Database = database;
         app = host.WithWebHostBuilder(b => b.UseEnvironment("Production")
+            .UseSetting("Storage:Provider", "Local").UseSetting("Storage:LocalDirectory", images)
             .UseSetting("News:ImageDirectory", images)
             .UseSetting("ConnectionStrings:DefaultConnection", config.ConnectionString));
         await using var scope = app.Services.CreateAsyncScope();

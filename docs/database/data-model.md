@@ -34,3 +34,4 @@ dotnet run --project src/Pmg.Api --no-launch-profile -- bootstrap-admin
 След AddIdentity миграцията създава Articles, Categories, NewsImages и NewsEvents. Уникални индекси защитават адресите на статиите и категориите. Има индекси за статус, категория, корица и двойката PublishedAt и Id. Датите се съхраняват в UTC.
 
 Working съдържа текущата редакция, а Live пази последната публикация. Version е UUID за оптимистичен контрол на записите. NewsEvents пази операцията, извършителя, часа и коментара за корекция. Журналът не съхранява всяка минала версия на текста.
+AddStorageKey попълва NewsImages.StorageKey по шаблон news/{id:N}.webp преди NOT NULL и уникалния индекс. Връзките се запазват. Миграциите са в Persistence/Migrations.

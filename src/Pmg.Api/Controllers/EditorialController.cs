@@ -59,15 +59,15 @@ public sealed class EditorialController(INewsService news) : ControllerBase
     }
 
     [HttpGet("categories"), Authorize(Policy = "Administration")]
-    public Task<CategoryDto[]> Categories(CancellationToken ct) => news.CategoriesAsync(true, ct);
+    public Task<CategoryDto[]> Categories(CancellationToken ct) => news.CategoriesAsync(Actor, ct);
 
     [HttpPost("categories"), Authorize(Policy = "Administration"), ProducesResponseType<CategoryDto>(201)]
     public async Task<IActionResult> CreateCategory(CategoryInput input, CancellationToken ct) =>
-        StatusCode(201, await news.CategoryAsync(null, input, ct));
+        StatusCode(201, await news.CategoryAsync(Actor, null, input, ct));
 
     [HttpPut("categories/{id:guid}"), Authorize(Policy = "Administration")]
     public Task<CategoryDto> UpdateCategory(Guid id, CategoryInput input, CancellationToken ct) =>
-        news.CategoryAsync(id, input, ct);
+        news.CategoryAsync(Actor, id, input, ct);
 
     [HttpPost("images"), RequestSizeLimit(6 * 1024 * 1024), ProducesResponseType<ImageInfo>(201)]
     [ProducesResponseType<ProblemDetails>(413)]

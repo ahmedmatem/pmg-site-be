@@ -49,6 +49,16 @@ if (development)
 }
 
 var app = builder.Build();
+_ = app.Services.GetRequiredService<IObjectStorage>();
+if (args.FirstOrDefault() == "copy-covers")
+{
+    if (args is not ["copy-covers", "dry-run" or "apply"])
+        throw new InvalidOperationException("Specify copy-covers dry-run or copy-covers apply.");
+    await using var scope = app.Services.CreateAsyncScope();
+    Environment.ExitCode = await scope.ServiceProvider.GetRequiredService<ICoverTransfer>()
+        .RunAsync(args[1] == "dry-run", Console.Out, app.Lifetime.ApplicationStopping);
+    return;
+}
 app.UseExceptionHandler(handler => handler.Run(context =>
     Results.Problem(statusCode: 500, title: "Internal server error").ExecuteAsync(context)));
 app.UseStatusCodePages();

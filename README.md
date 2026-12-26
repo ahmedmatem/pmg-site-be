@@ -35,10 +35,10 @@ Outside Development, ConnectionStrings:DefaultConnection is mandatory. Include H
 
 For another PostgreSQL server set `ConnectionStrings__DefaultConnection` to a complete Npgsql connection string from a secret store. It overrides the local settings for both the app and EF. Use a disposable database for testing.
 
-InitialBaseline records migration history. AddIdentity creates the Identity schema. AddNews adds the editorial tables. After changing the model, create and review a migration before applying it.
+InitialBaseline records migration history. AddIdentity creates the Identity schema. AddNews adds the editorial tables. AddStorageKey backfills unique cover keys. After changing the model, create and review a migration before applying it.
 
 ```bash
-dotnet ef migrations add DescribeChange -p src/Pmg.Infrastructure -s src/Pmg.Api
+dotnet ef migrations add DescribeChange -o Persistence/Migrations -p src/Pmg.Infrastructure -s src/Pmg.Api
 dotnet ef database update -p src/Pmg.Infrastructure -s src/Pmg.Api
 ```
 
@@ -73,7 +73,7 @@ python3 -m venv .venv
 .venv/bin/python scripts/generate-docs.py
 ```
 
-Add sprint files as docs/sprints/sprint-NN.md with a short summary as the first paragraph after the heading. The generator orders them numerically and uses the latest sprint number for the major version. Each sprint contributes a revision entry.
+Add sprint files as docs/sprints/sprint-NN.md with a short summary as the first paragraph after the heading. The generator orders them numerically and supports intermediate revisions such as sprint-03-1.md. Each sprint contributes a revision entry.
 
 ## CI
 
@@ -160,7 +160,7 @@ dotnet ef database update -p src/Pmg.Infrastructure -s src/Pmg.Api
 dotnet run --project src/Pmg.Api --launch-profile http
 ```
 
-По подразбиране кориците са в src/Pmg.Api/App_Data/news. За production използвайте постоянен том извън web root. Папката се създава при първо качване. Съхранявайте резервно копие заедно с базата. SkiaSharp използва нативна библиотека, включена за Linux. Качвайте само JPEG, PNG или WebP до 5 MiB, 4096 пиксела по всяка ос и 12 млн. пиксела общо.
+По подразбиране кориците са в src/Pmg.Api/App_Data/storage/news. За production използвайте постоянен том извън web root. Папката се създава при първо качване. Съхранявайте резервно копие заедно с базата. SkiaSharp използва нативна библиотека, включена за Linux. Качвайте само JPEG, PNG или WebP до 5 MiB, 4096 пиксела по всяка ос и 12 млн. пиксела общо.
 
 Влезте с Admin по примера за PowerShell и преди logout създайте първата категория, ако няма такава.
 
@@ -171,3 +171,26 @@ $cat = Invoke-RestMethod "$desk/categories" @opts -Method Post -Body (@{name='С
 ```
 
 Вижте [редакционния процес и Angular договорите](docs/sprints/sprint-03.md). Няма автоматично генерирани новини. Тестовете изискват отделен локален PostgreSQL със създаване на бази, RUN_POSTGRES_TESTS=1 и ConnectionStrings__DefaultConnection. Използват отделна директория за всеки тест. CI проверява надграждането от AddIdentity и миграциите на чиста база.
+
+## Частни корици и архитектура
+Development използва Local. В Production задайте изрично Storage__Provider=Local или S3 преди стартиране, EF и bootstrap. За Local настройте Storage__LocalDirectory извън wwwroot. News__ImageDirectory остава за четене на старите корици.
+
+Примерна секция за локална разработка без тайни
+
+```json
+{
+  "Storage": {
+    "Provider": "Local",
+    "LocalDirectory": "App_Data/storage",
+    "S3": {
+      "Endpoint": "https://ACCOUNT_ID.r2.cloudflarestorage.com",
+      "Bucket": "pmg-site-media",
+      "Region": "auto"
+    }
+  }
+}
+```
+
+[Спринт 3.1](docs/sprints/sprint-03-1.md) описва частния R2 bucket, настройките на PowerShell, copy-covers dry-run, проверката и връщането към Local. Никога не включвайте облачни ключове в конфигурационни файлове на проекта. CI използва тестов S3 клиент.
+
+[Спринт 3.2](docs/sprints/sprint-03-2.md) описва разделянето на NewsService и NewsRepository. В Application са Contracts, DTOs, Services и Validation. В Infrastructure са Persistence/Migrations, Identity, News/Persistence, Storage и Imaging. Проверете модела след промени с `dotnet ef migrations has-pending-model-changes -p src/Pmg.Infrastructure -s src/Pmg.Api`.

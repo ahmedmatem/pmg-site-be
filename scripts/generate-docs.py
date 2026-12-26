@@ -10,9 +10,17 @@ sources = [
     "database/data-model", "api/conventions",
     "security/roles-and-permissions", "deployment/deployment",
 ]
-sprints = sorted((docs / "sprints").glob("sprint-*.md"),
-                 key=lambda path: int(path.stem.split("-")[-1]))
-version = f"{int(sprints[-1].stem.split('-')[-1])}.0"
+def number(path):
+    parts = tuple(map(int, path.stem.split("-")[1:]))
+    return parts if len(parts) > 1 else (*parts, 0)
+
+
+def revision(path):
+    return ".".join(map(str, number(path)))
+
+
+sprints = sorted((docs / "sprints").glob("sprint-*.md"), key=number)
+version = revision(sprints[-1])
 sources.extend(str(path.relative_to(docs).with_suffix("")) for path in sprints)
 doc = Document()
 doc.core_properties.version = version
@@ -64,8 +72,8 @@ for source in sources:
             doc.add_paragraph(line)
 doc.add_heading("История на редакциите", 2)
 for path in sprints:
-    number = int(path.stem.split("-")[-1])
+    label = path.stem[7:].replace("-", ".")
     summary = next(line for line in path.read_text(encoding="utf-8").splitlines()
                    if line.strip() and not line.startswith("#"))
-    doc.add_paragraph(f"Версия {number}.0   /   Спринт {number:02}   •   {summary.split('. ')[0]}.")
+    doc.add_paragraph(f"Версия {revision(path)}   /   Спринт {label}   •   {summary.split('. ')[0]}.")
 doc.save(docs / "PmgSite-Documentation.docx")

@@ -15,7 +15,7 @@ public sealed class NewsController(INewsService news) : ControllerBase
     public Task<NewsDetail> Detail(string slug, CancellationToken ct) => news.DetailAsync(slug, ct);
 
     [HttpGet("categories")]
-    public Task<CategoryDto[]> Categories(CancellationToken ct) => news.CategoriesAsync(false, ct);
+    public Task<CategoryDto[]> Categories(CancellationToken ct) => news.CategoriesAsync(null, ct);
 
     [HttpGet("images/{id:guid}"), ProducesResponseType<ProblemDetails>(404)]
     [ProducesResponseType<FileStreamResult>(200, "image/webp")]

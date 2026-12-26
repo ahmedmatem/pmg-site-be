@@ -1,42 +1,5 @@
 namespace Pmg.Domain;
 
-public enum NewsStatus { Draft, PendingReview, Published, Archived }
-public enum NewsAction { Edit, Submit, Return, Publish, Archive, Draft }
-
-public sealed class NewsCategory
-{
-    public Guid Id { get; init; } = Guid.NewGuid();
-    public required string Name { get; set; }
-    public required string Slug { get; init; }
-    public bool IsActive { get; set; }
-}
-
-public sealed class NewsImage
-{
-    public Guid Id { get; init; } = Guid.NewGuid();
-    public required string OwnerId { get; init; }
-    public int Width { get; init; }
-    public int Height { get; init; }
-    public long Bytes { get; init; }
-    public DateTime UploadedAt { get; init; } = DateTime.UtcNow;
-}
-
-public sealed record NewsContent(string Title, string Summary, string Text, Guid CategoryId,
-    Guid? CoverId, string? Alt)
-{
-    public NewsCategory Category { get; private set; } = null!;
-}
-
-public sealed class NewsEvent
-{
-    public long Id { get; init; }
-    public Guid ArticleId { get; init; }
-    public required string ActorId { get; init; }
-    public NewsAction Action { get; init; }
-    public DateTime At { get; init; }
-    public string? Comment { get; init; }
-}
-
 public sealed class NewsArticle
 {
     private NewsArticle() { }
@@ -98,5 +61,3 @@ public sealed class NewsArticle
         return new NewsEvent { ArticleId = Id, ActorId = actor, Action = action, At = now, Comment = comment };
     }
 }
-
-public sealed class InvalidNewsTransition : Exception;

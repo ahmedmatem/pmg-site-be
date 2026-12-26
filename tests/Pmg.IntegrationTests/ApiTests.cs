@@ -82,7 +82,7 @@ public class ApiTests
     public async Task OpenApiIsDevelopmentOnly(string environment, HttpStatusCode expected)
     {
         using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
-            builder.UseEnvironment(environment).UseSetting("ConnectionStrings:DefaultConnection",
+            builder.UseEnvironment(environment).UseSetting("Storage:Provider", "Local").UseSetting("ConnectionStrings:DefaultConnection",
                 "Host=localhost;Database=test;Username=test"));
         using var client = factory.CreateClient();
         using var response = await client.GetAsync("/openapi/v1.json");
