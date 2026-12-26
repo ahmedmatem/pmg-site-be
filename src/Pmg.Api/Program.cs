@@ -12,6 +12,7 @@ builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("Administration", policy => policy.RequireRole(Roles.Admin));
     options.AddPolicy("Publishing", policy => policy.RequireRole(Roles.Admin, Roles.Publisher));
+    options.AddPolicy("NewsDesk", policy => policy.RequireRole(Roles.Admin, Roles.Publisher, Roles.Editor));
 });
 builder.Services.AddAntiforgery(options =>
 {
@@ -90,6 +91,10 @@ app.Use(async (context, next) =>
     try
     {
         await next();
+    }
+    catch (NewsError error) when (!context.Response.HasStarted)
+    {
+        await Results.Problem(statusCode: error.Status, title: error.Message).ExecuteAsync(context);
     }
     catch (AccountError error) when (!context.Response.HasStarted)
     {

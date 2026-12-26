@@ -29,6 +29,14 @@ for style, size, color in [
     font.name = "Calibri"
     font.size = Pt(size)
     font.color.rgb = RGBColor.from_string(color)
+normal = doc.styles["Normal"]
+normal.font.size = Pt(10.5)
+normal.paragraph_format.line_spacing = 1.05
+normal.paragraph_format.space_after = Pt(5)
+for level in ("Heading 1", "Heading 2"):
+    layout = doc.styles[level].paragraph_format
+    layout.space_before = Pt(8)
+    layout.space_after = Pt(5)
 section.header.paragraphs[0].add_run("ППМГ   /   РАЗГРАД                                      ТЕХНИЧЕСКА ДОКУМЕНТАЦИЯ").bold = True
 section.footer.paragraphs[0].text = f"Pmg     /     Сървърна част                                         Версия {version}"
 chapter = 0

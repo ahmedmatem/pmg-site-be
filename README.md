@@ -35,7 +35,7 @@ Outside Development, ConnectionStrings:DefaultConnection is mandatory. Include H
 
 For another PostgreSQL server set `ConnectionStrings__DefaultConnection` to a complete Npgsql connection string from a secret store. It overrides the local settings for both the app and EF. Use a disposable database for testing.
 
-InitialBaseline records migration history. AddIdentity creates the Identity schema. After changing the model, create and review a migration before applying it.
+InitialBaseline records migration history. AddIdentity creates the Identity schema. AddNews adds the editorial tables. After changing the model, create and review a migration before applying it.
 
 ```bash
 dotnet ef migrations add DescribeChange -p src/Pmg.Infrastructure -s src/Pmg.Api
@@ -56,8 +56,8 @@ In Development, AngularOrigin defaults to http://localhost:4200. Use an exact or
 
 ## Layout
 
-- src/Pmg.Domain holds future business rules and entities.
-- src/Pmg.Application defines contracts and future use cases.
+- src/Pmg.Domain holds news entities and workflow rules.
+- src/Pmg.Application defines use cases, contracts and input validation.
 - src/Pmg.Infrastructure provides EF Core, Npgsql, migrations and DI registration.
 - src/Pmg.Api hosts controllers, middleware and OpenAPI.
 - tests/Pmg.UnitTests and tests/Pmg.IntegrationTests use xUnit.
@@ -144,3 +144,30 @@ Invoke-RestMethod "$base/logout" -WebSession $session -Method Post -Headers $hea
 ```
 
 Използвайте относителни адреси и стандартния HttpClient XSRF механизъм. При директни заявки към друг origin на същия хост задавайте withCredentials и добавяйте X-XSRF-TOKEN ръчно само след проверка на точния API origin. Автоматичният interceptor не обслужва абсолютни cross-origin адреси. Не смесвайте localhost с 127.0.0.1. Вижте [API](docs/api/conventions.md), [права](docs/security/roles-and-permissions.md) и [внедряване](docs/deployment/deployment.md).
+
+## Спринт 3 • Новини и съобщения
+
+След локалната настройка и bootstrap от Спринт 2 изпълнете в PowerShell 7 от корена на проекта с настроена връзка към schoolsite.
+
+```powershell
+$env:ASPNETCORE_ENVIRONMENT = 'Development'
+$env:News__ImageDirectory = Join-Path $HOME 'pmg-data/news'
+docker compose up -d --wait
+dotnet tool restore
+dotnet restore
+dotnet build
+dotnet ef database update -p src/Pmg.Infrastructure -s src/Pmg.Api
+dotnet run --project src/Pmg.Api --launch-profile http
+```
+
+По подразбиране кориците са в src/Pmg.Api/App_Data/news. За production използвайте постоянен том извън web root. Папката се създава при първо качване. Съхранявайте резервно копие заедно с базата. SkiaSharp използва нативна библиотека, включена за Linux. Качвайте само JPEG, PNG или WebP до 5 MiB, 4096 пиксела по всяка ос и 12 млн. пиксела общо.
+
+Влезте с Admin по примера за PowerShell и преди logout създайте първата категория, ако няма такава.
+
+```powershell
+$desk = 'http://localhost:5064/api/v1/admin/news'
+$opts = @{ WebSession = $session; Headers = $headers; ContentType = 'application/json; charset=utf-8' }
+$cat = Invoke-RestMethod "$desk/categories" @opts -Method Post -Body (@{name='Съобщения'; isActive=$true} | ConvertTo-Json)
+```
+
+Вижте [редакционния процес и Angular договорите](docs/sprints/sprint-03.md). Няма автоматично генерирани новини. Тестовете изискват отделен локален PostgreSQL със създаване на бази, RUN_POSTGRES_TESTS=1 и ConnectionStrings__DefaultConnection. Използват отделна директория за всеки тест. CI проверява надграждането от AddIdentity и миграциите на чиста база.

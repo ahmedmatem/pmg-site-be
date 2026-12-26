@@ -83,6 +83,8 @@ public static class DependencyInjection
                 }
             };
         });
+        services.AddScoped<INewsService, NewsService>();
+        services.AddSingleton<INewsImages, LocalNewsImages>();
         services.AddScoped<IAccounts, IdentityAccounts>();
         return services.AddScoped<IDatabaseReadiness>(sp => sp.GetRequiredService<PmgSiteDbContext>());
     }

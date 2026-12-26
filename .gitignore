@@ -373,3 +373,4 @@ appsettings.Local.json
 TestResults/
 .venv/
 __pycache__/
+App_Data/
