@@ -31,3 +31,4 @@ GET /api/v1/news приема page от 1, pageSize от 1 до 100 (по под
 
 GET /api/v1/news/categories показва активните категории. GET /api/v1/news/images/{id} връща image/webp само при връзка с достъпна публикация. Използвайте coverUrl от отговора. При Angular показвайте текста чрез интерполация с white-space: pre-wrap. Не използвайте innerHTML или bypassSecurityTrustHtml.
 Адресите за корици остават същите. Липсващ обект връща 404, а недостъпно хранилище връща 503 с ProblemDetails. Клиентът може да покаже заместител и да повтори заявката по-късно.
+GET /api/v1/events връща събитията, които се припокриват с периода. Договорът за /api/v1/admin/events и примерите за Angular са в Спринт 4.

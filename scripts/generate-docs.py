@@ -39,8 +39,8 @@ for style, size, color in [
     font.color.rgb = RGBColor.from_string(color)
 normal = doc.styles["Normal"]
 normal.font.size = Pt(10.5)
-normal.paragraph_format.line_spacing = 1.05
-normal.paragraph_format.space_after = Pt(5)
+normal.paragraph_format.line_spacing = 1.0
+normal.paragraph_format.space_after = Pt(3)
 for level in ("Heading 1", "Heading 2"):
     layout = doc.styles[level].paragraph_format
     layout.space_before = Pt(8)

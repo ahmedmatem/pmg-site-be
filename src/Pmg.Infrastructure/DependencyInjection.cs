@@ -47,6 +47,8 @@ public static class DependencyInjection
 
         services.AddDbContext<PmgSiteDbContext>(options => options.UseNpgsql(settings.ConnectionString));
         services.AddAccounts(development);
+        services.AddScoped<IEventRepository, EventRepository>();
+        services.AddScoped<IEventService, EventService>();
         services.AddScoped<INewsRepository, NewsRepository>();
         services.AddScoped<INewsService, NewsService>();
         services.AddStorage(configuration, development);

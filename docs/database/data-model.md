@@ -35,3 +35,4 @@ dotnet run --project src/Pmg.Api --no-launch-profile -- bootstrap-admin
 
 Working съдържа текущата редакция, а Live пази последната публикация. Version е UUID за оптимистичен контрол на записите. NewsEvents пази операцията, извършителя, часа и коментара за корекция. Журналът не съхранява всяка минала версия на текста.
 AddStorageKey попълва NewsImages.StorageKey по шаблон news/{id:N}.webp преди NOT NULL и уникалния индекс. Връзките се запазват. Миграциите са в Persistence/Migrations.
+AddSchoolEvents добавя SchoolEvents, EventCategories и EventChanges. Началото и краят са timestamptz. PostgreSQL проверява реда им и индексира началото с ID за всяка версия.

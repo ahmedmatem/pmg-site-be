@@ -194,3 +194,15 @@ Development използва Local. В Production задайте изрично 
 [Спринт 3.1](docs/sprints/sprint-03-1.md) описва частния R2 bucket, настройките на PowerShell, copy-covers dry-run, проверката и връщането към Local. Никога не включвайте облачни ключове в конфигурационни файлове на проекта. CI използва тестов S3 клиент.
 
 [Спринт 3.2](docs/sprints/sprint-03-2.md) описва разделянето на NewsService и NewsRepository. В Application са Contracts, DTOs, Services и Validation. В Infrastructure са Persistence/Migrations, Identity, News/Persistence, Storage и Imaging. Проверете модела след промени с `dotnet ef migrations has-pending-model-changes -p src/Pmg.Infrastructure -s src/Pmg.Api`.
+
+## Спринт 4 • Събития
+След локалната настройка на PostgreSQL и променливите за Development приложете AddSchoolEvents с командите от Database. При надграждане от AddStorageKey направете резервно копие преди миграцията. Първата категория се създава от Admin през POST /api/v1/admin/events/categories. Няма начални събития.
+
+```powershell
+dotnet ef database update -p src/Pmg.Infrastructure -s src/Pmg.Api
+dotnet run --project src/Pmg.Api --launch-profile http
+# В отделна конзола
+Invoke-RestMethod 'http://localhost:5064/api/v1/events?from=2027-03-01T00:00:00%2B02:00&to=2027-04-01T00:00:00%2B03:00'
+```
+
+[Договор, примерни заявки и права](docs/sprints/sprint-04.md). Изчислявайте границите в Europe/Sofia. Сървърът изисква отместване или Z. За тестовете използвайте изолирана база по инструкциите във Verification.

@@ -102,6 +102,10 @@ app.Use(async (context, next) =>
     {
         await next();
     }
+    catch (EventError error) when (!context.Response.HasStarted)
+    {
+        await Results.Problem(statusCode: error.Status, title: error.Message).ExecuteAsync(context);
+    }
     catch (NewsError error) when (!context.Response.HasStarted)
     {
         await Results.Problem(statusCode: error.Status, title: error.Message).ExecuteAsync(context);
