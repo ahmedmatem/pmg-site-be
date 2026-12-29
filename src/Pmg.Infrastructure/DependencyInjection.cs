@@ -47,6 +47,12 @@ public static class DependencyInjection
 
         services.AddDbContext<PmgSiteDbContext>(options => options.UseNpgsql(settings.ConnectionString));
         services.AddAccounts(development);
+        services.AddSingleton(new DocumentFormats(configuration.GetValue("Documents:MaxBytes", DocumentFormats.Limit),
+            configuration["Documents:Formats"] ?? "pdf,docx,xlsx"));
+        services.AddScoped<IDocumentRepository, DocumentRepository>();
+        services.AddScoped<IDocumentService, DocumentService>();
+        services.AddScoped<IDocumentFiles, DocumentFiles>();
+        services.AddScoped<IDocumentTransfers, DocumentTransfers>();
         services.AddScoped<IPageRepository, PageRepository>();
         services.AddScoped<IPageService, PageService>();
         services.AddScoped<INavigationService, NavigationService>();

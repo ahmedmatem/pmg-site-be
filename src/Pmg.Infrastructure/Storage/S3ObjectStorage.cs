@@ -32,7 +32,17 @@ internal sealed class S3ObjectStorage(IAmazonS3 client, string bucket) : IObject
             using var response = await client.GetObjectAsync(new GetObjectRequest { BucketName = bucket, Key = key }, ct);
             // Complete the private cover download before sending HTTP headers so failures can still return 503.
             var result = new MemoryStream();
-            await response.ResponseStream.CopyToAsync(result, ct);
+            if (key.StartsWith("documents/", StringComparison.Ordinal))
+            {
+                var chunk = new byte[65536];
+                int read;
+                while ((read = await response.ResponseStream.ReadAsync(chunk, ct)) > 0)
+                {
+                    if (result.Length + read > DocumentFormats.Limit) throw new StorageFailure();
+                    result.Write(chunk, 0, read);
+                }
+            }
+            else await response.ResponseStream.CopyToAsync(result, ct);
             result.Position = 0;
             return result;
         }

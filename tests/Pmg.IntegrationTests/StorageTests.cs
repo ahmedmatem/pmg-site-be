@@ -37,7 +37,7 @@ internal sealed class TestS3() : AmazonS3Client(new AnonymousAWSCredentials(), R
     public override async Task<PutObjectResponse> PutObjectAsync(PutObjectRequest request, CancellationToken ct)
     {
         Assert.Equal("private", request.BucketName);
-        Assert.Equal("image/webp", request.ContentType);
+        Assert.Equal(request.Key.StartsWith("documents/", StringComparison.Ordinal) ? "application/pdf" : "image/webp", request.ContentType);
         Assert.Equal("*", request.IfNoneMatch);
         Assert.True(request.DisablePayloadSigning);
         Assert.True(request.DisableDefaultChecksumValidation);

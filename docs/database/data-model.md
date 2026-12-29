@@ -37,3 +37,4 @@ Working съдържа текущата редакция, а Live пази по�
 AddStorageKey попълва NewsImages.StorageKey по шаблон news/{id:N}.webp преди NOT NULL и уникалния индекс. Връзките се запазват. Миграциите са в Persistence/Migrations.
 AddSchoolEvents добавя SchoolEvents, EventCategories и EventChanges. Началото и краят са timestamptz. PostgreSQL проверява реда им и индексира началото с ID за всяка версия.
 AddPagesAndNavigation добавя SchoolPages с уникален Slug, два родителски ключа и индекси по родител, ред и Id. PageChanges пази одита. Единственият запис в Menus съдържа две JSONB версии и UUID за конкуренция.
+AddDocuments добавя DocumentCategories, DocumentFiles, SchoolDocuments и DocumentChanges. Одитът пази връзка към файла на всяка редакция. Размерът е в байтове, SHA-256 е шестнадесетичен низ.

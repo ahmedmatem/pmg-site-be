@@ -218,3 +218,24 @@ dotnet run --project src/Pmg.Api
 ```
 
 Проверете GET /api/v1/pages и GET /api/v1/navigation. За публикуване първо одобрете родителите, после децата и накрая менюто. Вижте [договора и примерите за Angular и Postman](docs/sprints/sprint-05.md). За интеграционните тестове задайте RUN_POSTGRES_TESTS=1 само с локална тестова връзка с право за създаване на бази.
+
+## Спринт 6 • Документи
+
+Настройте локалната PostgreSQL база и частното хранилище по инструкциите по-горе. За локално изпълнение с Bash от корена на проекта използвайте
+
+```bash
+export Storage__Provider=Local
+export Storage__LocalDirectory=App_Data/storage
+export Documents__MaxBytes=20971520
+export Documents__Formats=pdf,docx,xlsx
+dotnet tool restore
+dotnet restore
+dotnet build
+dotnet ef database update -p src/Pmg.Infrastructure -s src/Pmg.Api
+dotnet ef migrations has-pending-model-changes -p src/Pmg.Infrastructure -s src/Pmg.Api
+dotnet run --project src/Pmg.Api
+```
+
+AddDocuments надгражда AddPagesAndNavigation. GET /api/v1/documents връща празен списък при нова база. За тестовете използвайте само изолирана локална PostgreSQL връзка с право за създаване на бази и `RUN_POSTGRES_TESTS=1 dotnet test`. Тестовете използват временни директории и симулиран S3.
+
+За частен EU bucket задайте Storage__S3__Endpoint=https://ACCOUNT_ID.eu.r2.cloudflarestorage.com и останалите настройки за S3 от Спринт 3.1. copy-covers обработва само корици. Преди реално внедряване осигурете антивирусно сканиране. Вижте [ограниченията, Postman заявките и процедурата при отказ](docs/sprints/sprint-06.md).

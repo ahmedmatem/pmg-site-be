@@ -8,3 +8,4 @@ NewsArticle определя допустимите преходи. Application 
 NewsService проверява правата и координира редакцията. NewsRepository пази транзакциите и SQL проекциите. INewsImages преобразува кориците, а IObjectStorage пренася байтовете.
 При събитията SchoolEvent управлява преходите, EventService проверява правата и категорията, а EventRepository изпълнява календарния филтър и странирането в PostgreSQL.
 SchoolPage управлява преходите. PageService и NavigationService проверяват правата и правилата. PageRepository изпълнява заявките и транзакциите в PostgreSQL.
+DocumentService управлява редакциите. DocumentTransfers валидира и хешира потока. DocumentFiles съгласува Local/S3 с PostgreSQL. При неясен резултат от commit запазва обекта за проверка.

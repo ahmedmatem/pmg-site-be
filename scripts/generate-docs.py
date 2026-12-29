@@ -27,7 +27,7 @@ doc.core_properties.version = version
 section = doc.sections[0]
 section.page_width, section.page_height = Mm(210), Mm(297)
 section.left_margin = section.right_margin = Mm(22)
-section.top_margin = section.bottom_margin = Mm(23)
+section.top_margin = section.bottom_margin = Mm(19)
 doc.core_properties.title = "ППМГ Разград • Сървърна архитектура"
 for style, size, color in [
     ("Normal", 11, "22384A"), ("Heading 1", 25, "143655"),
@@ -38,9 +38,9 @@ for style, size, color in [
     font.size = Pt(size)
     font.color.rgb = RGBColor.from_string(color)
 normal = doc.styles["Normal"]
-normal.font.size = Pt(10.5)
+normal.font.size = Pt(10)
 normal.paragraph_format.line_spacing = 1.0
-normal.paragraph_format.space_after = Pt(3)
+normal.paragraph_format.space_after = Pt(2)
 for level in ("Heading 1", "Heading 2"):
     layout = doc.styles[level].paragraph_format
     layout.space_before = Pt(8)
