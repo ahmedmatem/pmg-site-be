@@ -8,6 +8,9 @@ namespace Pmg.Infrastructure;
 public sealed class PmgSiteDbContext(DbContextOptions<PmgSiteDbContext> options)
     : IdentityDbContext<ApplicationUser>(options), IDatabaseReadiness
 {
+    public DbSet<SchoolPage> SchoolPages => Set<SchoolPage>();
+    public DbSet<PageChange> PageChanges => Set<PageChange>();
+    public DbSet<MainMenu> Menus => Set<MainMenu>();
     public DbSet<SchoolEvent> SchoolEvents => Set<SchoolEvent>();
     public DbSet<EventCategory> EventCategories => Set<EventCategory>();
     public DbSet<EventChange> EventChanges => Set<EventChange>();
@@ -19,6 +22,15 @@ public sealed class PmgSiteDbContext(DbContextOptions<PmgSiteDbContext> options)
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.ApplyConfiguration(new PageMapping());
+        builder.Entity<PageChange>().Property(e => e.Comment).HasMaxLength(1000);
+        builder.Entity<PageChange>().HasOne<ApplicationUser>().WithMany().HasForeignKey(e => e.ActorId).OnDelete(DeleteBehavior.Restrict);
+        var menu = builder.Entity<MainMenu>();
+        menu.ToTable("Menus", t => t.HasCheckConstraint("CK_MainMenu", """ "Id" = 1 """));
+        menu.Property(m => m.Version).IsConcurrencyToken();
+        menu.Property(m => m.Working).HasColumnType("jsonb");
+        menu.Property(m => m.Live).HasColumnType("jsonb");
+        menu.HasData(new MainMenu { Version = Guid.Parse("dc03eaed-b282-427a-b4e8-a4bf900c05a0") });
         builder.ApplyConfiguration(new EventMapping());
         builder.Entity<EventCategory>().HasIndex(c => c.Slug).IsUnique();
         builder.Entity<EventCategory>().Property(c => c.Slug).HasMaxLength(160);

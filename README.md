@@ -206,3 +206,15 @@ Invoke-RestMethod 'http://localhost:5064/api/v1/events?from=2027-03-01T00:00:00%
 ```
 
 [Договор, примерни заявки и права](docs/sprints/sprint-04.md). Изчислявайте границите в Europe/Sofia. Сървърът изисква отместване или Z. За тестовете използвайте изолирана база по инструкциите във Verification.
+
+## Спринт 5 • Информационни страници и навигация
+
+След настройката на PostgreSQL приложете AddPagesAndNavigation върху AddSchoolEvents. Първоначално страниците и менюто са празни.
+
+```bash
+dotnet ef database update -p src/Pmg.Infrastructure -s src/Pmg.Api
+dotnet ef migrations has-pending-model-changes -p src/Pmg.Infrastructure -s src/Pmg.Api
+dotnet run --project src/Pmg.Api
+```
+
+Проверете GET /api/v1/pages и GET /api/v1/navigation. За публикуване първо одобрете родителите, после децата и накрая менюто. Вижте [договора и примерите за Angular и Postman](docs/sprints/sprint-05.md). За интеграционните тестове задайте RUN_POSTGRES_TESTS=1 само с локална тестова връзка с право за създаване на бази.

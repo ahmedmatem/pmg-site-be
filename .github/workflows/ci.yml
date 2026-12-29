@@ -41,6 +41,7 @@ jobs:
           dotnet ef database update AddIdentity --no-build -p src/Pmg.Infrastructure -s src/Pmg.Api
           dotnet ef database update AddNews --no-build -p src/Pmg.Infrastructure -s src/Pmg.Api
           dotnet ef database update AddStorageKey --no-build -p src/Pmg.Infrastructure -s src/Pmg.Api
+          dotnet ef database update AddSchoolEvents --no-build -p src/Pmg.Infrastructure -s src/Pmg.Api
           dotnet ef database update --no-build -p src/Pmg.Infrastructure -s src/Pmg.Api
           dotnet ef migrations has-pending-model-changes --no-build -p src/Pmg.Infrastructure -s src/Pmg.Api
           dotnet test --no-build

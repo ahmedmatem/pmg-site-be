@@ -215,6 +215,43 @@ namespace Pmg.Infrastructure.Migrations
                     b.ToTable("EventChanges");
                 });
 
+            modelBuilder.Entity("Pmg.Domain.MainMenu", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Live")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Working")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Menus", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MainMenu", " \"Id\" = 1 ");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Live = "[]",
+                            Version = new Guid("dc03eaed-b282-427a-b4e8-a4bf900c05a0"),
+                            Working = "[]"
+                        });
+                });
+
             modelBuilder.Entity("Pmg.Domain.NewsArticle", b =>
                 {
                     b.Property<Guid>("Id")
@@ -367,6 +404,40 @@ namespace Pmg.Infrastructure.Migrations
                     b.ToTable("NewsImages");
                 });
 
+            modelBuilder.Entity("Pmg.Domain.PageChange", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("Action")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ActorId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid>("PageId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("PageId");
+
+                    b.ToTable("PageChanges");
+                });
+
             modelBuilder.Entity("Pmg.Domain.SchoolEvent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -415,6 +486,65 @@ namespace Pmg.Infrastructure.Migrations
                             t.HasCheckConstraint("CK_Event_Live", " \"Live_End\" > \"Live_Start\" ");
 
                             t.HasCheckConstraint("CK_Event_Working", " \"Working_End\" > \"Working_Start\" ");
+                        });
+                });
+
+            modelBuilder.Entity("Pmg.Domain.SchoolPage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("AuthorId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("EditorId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuthorId");
+
+                    b.HasIndex("EditorId");
+
+                    b.HasIndex("Slug")
+                        .IsUnique();
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("PublishedAt", "Id");
+
+                    b.ToTable("SchoolPages", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Page_Live", " \"Live_ParentId\" <> \"Id\" ");
+
+                            t.HasCheckConstraint("CK_Page_Working", " \"Working_ParentId\" <> \"Id\" ");
                         });
                 });
 
@@ -713,6 +843,21 @@ namespace Pmg.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Pmg.Domain.PageChange", b =>
+                {
+                    b.HasOne("Pmg.Infrastructure.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Pmg.Domain.SchoolPage", null)
+                        .WithMany()
+                        .HasForeignKey("PageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Pmg.Domain.SchoolEvent", b =>
                 {
                     b.HasOne("Pmg.Infrastructure.ApplicationUser", null)
@@ -837,6 +982,124 @@ namespace Pmg.Infrastructure.Migrations
                                 .HasForeignKey("SchoolEventId");
 
                             b1.Navigation("Category");
+                        });
+
+                    b.Navigation("Live");
+
+                    b.Navigation("Working")
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Pmg.Domain.SchoolPage", b =>
+                {
+                    b.HasOne("Pmg.Infrastructure.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Pmg.Infrastructure.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("EditorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.OwnsOne("Pmg.Domain.PageContent", "Live", b1 =>
+                        {
+                            b1.Property<Guid>("SchoolPageId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<int>("Order")
+                                .HasColumnType("integer");
+
+                            b1.Property<Guid?>("ParentId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("SeoDescription")
+                                .HasMaxLength(500)
+                                .HasColumnType("character varying(500)");
+
+                            b1.Property<string>("SeoTitle")
+                                .HasMaxLength(200)
+                                .HasColumnType("character varying(200)");
+
+                            b1.Property<string>("Summary")
+                                .IsRequired()
+                                .HasMaxLength(500)
+                                .HasColumnType("character varying(500)");
+
+                            b1.Property<string>("Text")
+                                .IsRequired()
+                                .HasMaxLength(50000)
+                                .HasColumnType("character varying(50000)");
+
+                            b1.Property<string>("Title")
+                                .IsRequired()
+                                .HasMaxLength(200)
+                                .HasColumnType("character varying(200)");
+
+                            b1.HasKey("SchoolPageId");
+
+                            b1.HasIndex("ParentId", "Order", "SchoolPageId");
+
+                            b1.ToTable("SchoolPages");
+
+                            b1.HasOne("Pmg.Domain.SchoolPage", null)
+                                .WithMany()
+                                .HasForeignKey("ParentId")
+                                .OnDelete(DeleteBehavior.Restrict);
+
+                            b1.WithOwner()
+                                .HasForeignKey("SchoolPageId");
+                        });
+
+                    b.OwnsOne("Pmg.Domain.PageContent", "Working", b1 =>
+                        {
+                            b1.Property<Guid>("SchoolPageId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<int>("Order")
+                                .HasColumnType("integer");
+
+                            b1.Property<Guid?>("ParentId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("SeoDescription")
+                                .HasMaxLength(500)
+                                .HasColumnType("character varying(500)");
+
+                            b1.Property<string>("SeoTitle")
+                                .HasMaxLength(200)
+                                .HasColumnType("character varying(200)");
+
+                            b1.Property<string>("Summary")
+                                .IsRequired()
+                                .HasMaxLength(500)
+                                .HasColumnType("character varying(500)");
+
+                            b1.Property<string>("Text")
+                                .IsRequired()
+                                .HasMaxLength(50000)
+                                .HasColumnType("character varying(50000)");
+
+                            b1.Property<string>("Title")
+                                .IsRequired()
+                                .HasMaxLength(200)
+                                .HasColumnType("character varying(200)");
+
+                            b1.HasKey("SchoolPageId");
+
+                            b1.HasIndex("ParentId", "Order", "SchoolPageId");
+
+                            b1.ToTable("SchoolPages");
+
+                            b1.HasOne("Pmg.Domain.SchoolPage", null)
+                                .WithMany()
+                                .HasForeignKey("ParentId")
+                                .OnDelete(DeleteBehavior.Restrict);
+
+                            b1.WithOwner()
+                                .HasForeignKey("SchoolPageId");
                         });
 
                     b.Navigation("Live");
